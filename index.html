@@ -85,6 +85,20 @@ label.btn{position:relative}
 .selbar b em{font-style:normal;font-family:var(--en);font-size:16px}
 .selbar button{border:1px solid #000;background:#fff;color:#000;border-radius:0;padding:8px 12px;font-size:12.5px;font-family:inherit;font-weight:600;cursor:pointer}
 .grid + .btn{margin-top:18px}
+.more{margin:30px 0 4px;padding-top:24px;border-top:1px solid var(--line,#e6e6e6)}
+.more>i{display:block;font-style:normal;font-family:var(--en);font-weight:700;font-size:12px;letter-spacing:.14em;margin-bottom:14px}
+.more>i::after{content:"";display:inline-block;width:28px;height:1px;background:#000;vertical-align:middle;margin-left:10px}
+.morerow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.morerow.one{grid-template-columns:1fr}
+.mcard{display:block;width:100%;padding:0;border:0;background:none;text-align:left;font-family:inherit;color:#000;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mcard:active{opacity:.8}
+.mimg{position:relative;aspect-ratio:4/5;background:#111;overflow:hidden}
+.mimg img{width:100%;height:100%;object-fit:cover;display:block}
+.mimg.quad{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:2px;background:#fff}
+.mimg .play{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(0,0,0,.55);border:1.5px solid #fff}
+.mimg .play::after{content:"";position:absolute;left:21px;top:16px;border-left:16px solid #fff;border-top:11px solid transparent;border-bottom:11px solid transparent}
+.mcard .mk{display:block;margin-top:10px;font-family:var(--en);font-weight:700;font-size:11px;letter-spacing:.14em;color:#777}
+.mcard b{display:block;margin-top:3px;font-size:15px;font-weight:700;letter-spacing:-.02em}
 .kakao{display:none;margin:4px 0 14px;padding:14px 16px;background:var(--soft);border-left:3px solid #000;font-size:13.5px;line-height:1.65}
 .kakao button{margin-top:10px;width:100%;min-height:46px;border:0;border-radius:0;background:#000;color:#fff;font-weight:600;font-family:inherit;font-size:14px;cursor:pointer}
 .toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%) scale(.96);z-index:20;width:min(320px,calc(100% - 48px));padding:20px;border-radius:0;background:rgba(0,0,0,.9);color:#fff;text-align:center;font-size:14.5px;line-height:1.65;pointer-events:none;opacity:0;transition:opacity .6s ease,transform .6s ease}
@@ -202,6 +216,12 @@ footer b{display:block;font-family:var(--en);font-weight:700;font-size:13px;lett
     <button class="btn red" id="btnAll">선택한 사진 저장하기</button>
     <p class="prog" id="prog"></p>
     <button class="btn line" id="btnOne">한 장씩 저장하기</button>
+    <div class="more hidden" id="more"><i>MORE FROM THIS RUN</i>
+      <div class="morerow" id="moreRow">
+        <button class="mcard hidden" id="mVideo"><div class="mimg"><img id="mVideoImg" alt=""><span class="play"></span></div><span class="mk">MOVIE</span><b>이달의 영상</b></button>
+        <button class="mcard hidden" id="mPick"><div class="mimg quad" id="mPickImgs"></div><span class="mk">PHOTOGENIC</span><b>이달의 포토제닉 <span id="mPickN"></span>장</b></button>
+      </div>
+    </div>
     <button class="btn line" id="btnSwitch"></button>
     <button class="btn line hidden" id="btnToVideo">이달의 영상 보기</button>
     <button class="btn line" id="btnAgain">다른 셀카로 다시 찾기</button>
@@ -237,7 +257,7 @@ footer b{display:block;font-family:var(--en);font-weight:700;font-size:13px;lett
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.wasm.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-const BUILD = "20261221-1800";   // 배포할 때마다 바꿈 → 예전 버전이 열리면 자동으로 최신으로 새로고침
+const BUILD = "20261221-2000";   // 배포할 때마다 바꿈 → 예전 버전이 열리면 자동으로 최신으로 새로고침
 const SUPA = "https://dzmxwsxcwtugnyyfvnja.supabase.co";
 document.getElementById("buildV").textContent = "· v" + BUILD;
 (async () => {
@@ -431,6 +451,8 @@ $("btnVid").onclick = () => {
   else dl(vidFile);
 };
 $("btnToVideo").onclick = () => { show("stepStart"); setTimeout(() => $("videoCard").scrollIntoView({block:"start", behavior:"smooth"}), 50); };
+$("mVideo").onclick = () => $("btnToVideo").onclick();
+$("mPick").onclick = () => { mode = "pick"; photos = featured; render(); window.scrollTo({top:0}); };
 $("btnSwitch").onclick = () => {
   if (mode === "mine") { mode = "pick"; photos = featured; render(); }
   else if (myPhotos.length) { mode = "mine"; photos = myPhotos; render(); }
@@ -551,8 +573,16 @@ function render(){
   document.querySelector(".selfie").style.display = pick ? "none" : "flex";
   $("btnAgain").classList.toggle("hidden", pick);
   const sw = $("btnSwitch");
-  sw.classList.toggle("hidden", !pick && !featured.length);
-  $("btnToVideo").classList.toggle("hidden", !video);
+  // 미리보기 카드: 영상(썸네일+재생 표시)·포토제닉(4장). 포토제닉을 보는 중엔 영상 카드만
+  const showPick = !pick && featured.length > 0, showVid = !!video;
+  $("more").classList.toggle("hidden", !showPick && !showVid);
+  $("mVideo").classList.toggle("hidden", !showVid);
+  $("mPick").classList.toggle("hidden", !showPick);
+  $("moreRow").classList.toggle("one", !(showPick && showVid));
+  if (showVid) { const pv = video.poster ? url({path: video.poster}) : (featured[0] ? url(featured[0]) : ""); if ($("mVideoImg").getAttribute("src") !== pv) $("mVideoImg").src = pv; }
+  if (showPick) { $("mPickN").textContent = featured.length; $("mPickImgs").innerHTML = featured.slice(0,4).map(p => `<img alt="" loading="lazy" src="${url(p)}">`).join(""); }
+  sw.classList.toggle("hidden", !pick);
+  $("btnToVideo").classList.add("hidden");
   sw.textContent = !pick ? `이달의 포토제닉 ${featured.length}장 보기` : myPhotos.length ? `← 내 사진 ${myPhotos.length}장 다시 보기` : "셀카로 내 사진 찾기";
   for (const id of ["btnAll","selbar","prog","btnOne"]) $(id).classList.toggle("hidden", !has);
   $("resS").textContent = has ? "" : "찾은 사진이 없어요. 다른 셀카로 다시 시도해보세요.";
