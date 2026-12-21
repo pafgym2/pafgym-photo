@@ -237,7 +237,7 @@ footer b{display:block;font-family:var(--en);font-weight:700;font-size:13px;lett
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.wasm.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-const BUILD = "20261221-1700";   // 배포할 때마다 바꿈 → 예전 버전이 열리면 자동으로 최신으로 새로고침
+const BUILD = "20261221-1800";   // 배포할 때마다 바꿈 → 예전 버전이 열리면 자동으로 최신으로 새로고침
 const SUPA = "https://dzmxwsxcwtugnyyfvnja.supabase.co";
 document.getElementById("buildV").textContent = "· v" + BUILD;
 (async () => {
@@ -524,7 +524,10 @@ async function run(file){
     $("workS").textContent = "행사 사진과 비교하고 있어요";
     const res = await rpc("photo_find", {p_slug:SLUG, p_code:$("code").value.trim(), p_emb:emb, p_device:DEVICE});
     if (res.status !== "ok") return err(gateMsg(res));
-    photos = myPhotos = res.photos; mode = "mine"; render();
+    // 단체사진(포토제닉 중 이름에 '_단체사진')은 얼굴이 안 잡혀도 모든 사람 결과 맨 앞에. 같은 본 사진은 한 번만
+    const groups = featured.filter(p => /_단체사진\.jpg$/.test(p.orig_name || ""));
+    const twins = new Set(groups.map(p => p.orig_name.replace("_단체사진.jpg", ".jpg")));
+    photos = myPhotos = [...groups, ...res.photos.filter(p => !twins.has(p.orig_name))]; mode = "mine"; render();
   } catch(e) {
     report("run", String(e.message||e));
     err("문제가 생겼어요. 잠시 후 다시 시도해주세요. (" + String(e.message||e) + ")");
