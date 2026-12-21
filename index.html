@@ -96,6 +96,9 @@ label.btn{position:relative}
 .toast .dot.no{background:rgba(255,255,255,.15)}
 .pickrow{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin:0 0 2px}
 .pickrow img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block;background:var(--soft)}
+.pickrow img:nth-child(5){display:none}
+.pickrow.cover img:first-child{grid-column:1/-1;aspect-ratio:3/2}
+.pickrow.cover img:nth-child(5){display:block}
 #vid{width:100%;background:#000;display:block;margin:0 0 2px;max-height:70vh}
 .cam{position:fixed;inset:0;background:#000;z-index:30;display:flex;flex-direction:column}
 .cam video{flex:1;min-height:0;width:100%;object-fit:cover;transform:scaleX(-1)}
@@ -234,7 +237,7 @@ footer b{display:block;font-family:var(--en);font-weight:700;font-size:13px;lett
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.wasm.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-const BUILD = "20261221-1500";   // 배포할 때마다 바꿈 → 예전 버전이 열리면 자동으로 최신으로 새로고침
+const BUILD = "20261221-1700";   // 배포할 때마다 바꿈 → 예전 버전이 열리면 자동으로 최신으로 새로고침
 const SUPA = "https://dzmxwsxcwtugnyyfvnja.supabase.co";
 document.getElementById("buildV").textContent = "· v" + BUILD;
 (async () => {
@@ -396,7 +399,11 @@ async function loadFeatured(code){
   if (video) $("vid").poster = video.poster ? url({path: video.poster}) : "";
   if (video && $("vid").dataset.path !== video.path) { $("vid").dataset.path = video.path; $("vid").src = url(video); vidFile = null; updateVidBtn(); }
   $("pickN").textContent = featured.length;
-  $("pickRow").innerHTML = featured.slice(0,4).map(p => `<img alt="" src="${url(p)}">`).join("");
+  // 첫 장(대문)이 가로 사진이면 위에 크게, 그 아래 4장
+  $("pickRow").classList.remove("cover");
+  $("pickRow").innerHTML = featured.slice(0,5).map(p => `<img alt="" src="${url(p)}">`).join("");
+  const c0 = $("pickRow").firstElementChild;
+  if (c0) c0.onload = () => $("pickRow").classList.toggle("cover", c0.naturalWidth > c0.naturalHeight * 1.15);
 }
 $("btnPickShow").onclick = () => { mode = "pick"; photos = featured; render(); };
 // 영상 저장: 아이폰은 '누른 순간' 공유창이 떠야 해서, 먼저 받아두고 → 다시 눌러 저장
