@@ -78,6 +78,7 @@ label.btn{position:relative}
 .tile img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .15s;-webkit-touch-callout:none;pointer-events:none}
 .tile .ck{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:#000;border:1.5px solid #fff;color:#fff;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center}
 .tile.off img{opacity:.28}
+.grid.browse .tile.off img{opacity:1}   /* 얼굴 안 잡힌 사진: 고르기 전에도 잘 보이게 */
 .tile.off .ck{background:rgba(0,0,0,.25);color:transparent}
 .tile .zoom{position:absolute;left:0;bottom:0;width:34px;height:34px;border:0;border-radius:0;background:rgba(0,0,0,.6);color:#fff;font-size:17px;font-family:var(--en);display:flex;align-items:center;justify-content:center;cursor:pointer}
 .selbar{display:flex;align-items:center;gap:6px;margin:0 0 12px;font-size:13.5px}
@@ -196,6 +197,12 @@ footer b{display:block;font-family:var(--en);font-weight:700;font-size:13px;lett
       <p class="tip">셀카 없이 바로 볼 수 있어요. 참가자 모두에게 공개되는 이달의 베스트 컷이에요.</p>
       <button class="btn line" id="btnPickShow">포토제닉 <span id="pickN"></span>장 보고 저장하기</button>
     </div>
+    <div class="card pick hidden" id="nfCard">
+      <h2><i>FACE NOT FOUND</i>얼굴이 안 잡힌 사진</h2>
+      <div class="pickrow" id="nfRow"></div>
+      <p class="tip">마스크·모자·뒷모습이나 멀리서 찍혀 셀카로는 찾을 수 없는 사진이에요. 참가자 모두에게 공개돼요. 내가 있는지 넘겨 보세요.</p>
+      <button class="btn line" id="btnNfShow">얼굴이 안 잡힌 사진 <span id="nfN"></span>장 보기</button>
+    </div>
   </div>
 
   <!-- 2. 처리 중 -->
@@ -220,6 +227,7 @@ footer b{display:block;font-family:var(--en);font-weight:700;font-size:13px;lett
       <div class="morerow" id="moreRow">
         <button class="mcard hidden" id="mVideo"><div class="mimg"><img id="mVideoImg" alt=""><span class="play"></span></div><span class="mk">MOVIE</span><b>이달의 영상</b></button>
         <button class="mcard hidden" id="mPick"><div class="mimg quad" id="mPickImgs"></div><span class="mk">PHOTOGENIC</span><b>이달의 포토제닉 <span id="mPickN"></span>장</b></button>
+        <button class="mcard hidden" id="mNf"><div class="mimg quad" id="mNfImgs"></div><span class="mk">FACE NOT FOUND</span><b>얼굴이 안 잡힌 사진 <span id="mNfN"></span>장</b></button>
       </div>
     </div>
     <button class="btn line" id="btnSwitch"></button>
@@ -257,7 +265,7 @@ footer b{display:block;font-family:var(--en);font-weight:700;font-size:13px;lett
 <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.wasm.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
-const BUILD = "20261221-2000";   // 배포할 때마다 바꿈 → 예전 버전이 열리면 자동으로 최신으로 새로고침
+const BUILD = "20261224-1500";   // 배포할 때마다 바꿈 → 예전 버전이 열리면 자동으로 최신으로 새로고침
 const SUPA = "https://dzmxwsxcwtugnyyfvnja.supabase.co";
 document.getElementById("buildV").textContent = "· v" + BUILD;
 (async () => {
@@ -404,15 +412,19 @@ $("camShot").onclick = () => {
 $("fCam").onchange = $("fPick").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) run(f); };
 $("btnAgain").onclick = () => { show("stepStart"); };
 // ---------- 이달의 포토제닉 (입장코드만 있으면 참가자 모두 열람) ----------
-let mode = "mine", myPhotos = [], featured = [];
+let mode = "mine", myPhotos = [], featured = [], noface = [];
 let video = null, vidFile = null, vidLoading = false;
 async function loadFeatured(code){
   let r = null;
   try {
     r = await rpc("photo_featured", {p_slug:SLUG, p_code:code, p_device:DEVICE});
     featured = r.status === "ok" ? r.photos : [];
+    noface = r.status === "ok" ? (r.noface || []) : [];
     if (r.status !== "ok") r = null;
-  } catch(e) { featured = []; }
+  } catch(e) { featured = []; noface = []; }
+  $("nfCard").classList.toggle("hidden", !noface.length);
+  $("nfN").textContent = noface.length;
+  $("nfRow").innerHTML = noface.slice(0,4).map(p => `<img alt="" loading="lazy" src="${url(p)}">`).join("");
   $("pickCard").classList.toggle("hidden", !featured.length);
   video = (r && r.video) || null;
   $("videoCard").classList.toggle("hidden", !video);
@@ -426,6 +438,7 @@ async function loadFeatured(code){
   if (c0) c0.onload = () => $("pickRow").classList.toggle("cover", c0.naturalWidth > c0.naturalHeight * 1.15);
 }
 $("btnPickShow").onclick = () => { mode = "pick"; photos = featured; render(); };
+$("btnNfShow").onclick = () => { mode = "nf"; photos = noface; render(); };
 // 영상 저장: 아이폰은 '누른 순간' 공유창이 떠야 해서, 먼저 받아두고 → 다시 눌러 저장
 function updateVidBtn(pct){
   const b = $("btnVid");
@@ -453,6 +466,7 @@ $("btnVid").onclick = () => {
 $("btnToVideo").onclick = () => { show("stepStart"); setTimeout(() => $("videoCard").scrollIntoView({block:"start", behavior:"smooth"}), 50); };
 $("mVideo").onclick = () => $("btnToVideo").onclick();
 $("mPick").onclick = () => { mode = "pick"; photos = featured; render(); window.scrollTo({top:0}); };
+$("mNf").onclick = () => { mode = "nf"; photos = noface; render(); window.scrollTo({top:0}); };
 $("btnSwitch").onclick = () => {
   if (mode === "mine") { mode = "pick"; photos = featured; render(); }
   else if (myPhotos.length) { mode = "mine"; photos = myPhotos; render(); }
@@ -566,29 +580,32 @@ let sel = new Set(), blobs = new Map(), batchStart = 0, oneIdx = 0;
 function selected(){ return photos.filter(p => sel.has(p.path)); }
 function render(){
   show("stepResult");
-  track(mode === "pick" ? "pick_open" : "mine_open", photos.length);
+  track(mode === "pick" ? "pick_open" : mode === "nf" ? "noface_open" : "mine_open", photos.length);
   $("resN").textContent = photos.length;
-  const has = photos.length > 0, pick = mode === "pick";
-  $("resL").textContent = pick ? "이달의 포토제닉" : "내 사진";
+  const has = photos.length > 0, pick = mode !== "mine";
+  $("resL").textContent = mode === "pick" ? "이달의 포토제닉" : mode === "nf" ? "얼굴이 안 잡힌 사진" : "내 사진";
   document.querySelector(".selfie").style.display = pick ? "none" : "flex";
   $("btnAgain").classList.toggle("hidden", pick);
   const sw = $("btnSwitch");
   // 미리보기 카드: 영상(썸네일+재생 표시)·포토제닉(4장). 포토제닉을 보는 중엔 영상 카드만
-  const showPick = !pick && featured.length > 0, showVid = !!video;
-  $("more").classList.toggle("hidden", !showPick && !showVid);
+  const showPick = mode !== "pick" && featured.length > 0, showVid = !!video, showNf = mode !== "nf" && noface.length > 0;
+  $("more").classList.toggle("hidden", !showPick && !showVid && !showNf);
   $("mVideo").classList.toggle("hidden", !showVid);
   $("mPick").classList.toggle("hidden", !showPick);
-  $("moreRow").classList.toggle("one", !(showPick && showVid));
+  $("mNf").classList.toggle("hidden", !showNf);
+  $("moreRow").classList.toggle("one", (showPick + showVid + showNf) === 1);
+  if (showNf) { $("mNfN").textContent = noface.length; $("mNfImgs").innerHTML = noface.slice(0,4).map(p => `<img alt="" loading="lazy" src="${url(p)}">`).join(""); }
   if (showVid) { const pv = video.poster ? url({path: video.poster}) : (featured[0] ? url(featured[0]) : ""); if ($("mVideoImg").getAttribute("src") !== pv) $("mVideoImg").src = pv; }
   if (showPick) { $("mPickN").textContent = featured.length; $("mPickImgs").innerHTML = featured.slice(0,4).map(p => `<img alt="" loading="lazy" src="${url(p)}">`).join(""); }
   sw.classList.toggle("hidden", !pick);
   $("btnToVideo").classList.add("hidden");
   sw.textContent = !pick ? `이달의 포토제닉 ${featured.length}장 보기` : myPhotos.length ? `← 내 사진 ${myPhotos.length}장 다시 보기` : "셀카로 내 사진 찾기";
   for (const id of ["btnAll","selbar","prog","btnOne"]) $(id).classList.toggle("hidden", !has);
-  $("resS").textContent = has ? "" : "찾은 사진이 없어요. 다른 셀카로 다시 시도해보세요.";
+  $("resS").textContent = has ? "" : "찾은 사진이 없어요. 다른 셀카로 다시 시도하거나, 아래 '얼굴이 안 잡힌 사진'도 넘겨 보세요.";
   $("kakao").style.display = has && IN_APP ? "block" : "none";
-  sel = new Set(photos.map(p => p.path)); batchStart = 0;
-  const g = $("grid"); g.innerHTML = "";
+  // 얼굴이 안 잡힌 사진은 남의 사진이 대부분이라 처음엔 아무것도 선택하지 않음(내 사진만 눌러서 고르기)
+  sel = mode === "nf" ? new Set() : new Set(photos.map(p => p.path)); batchStart = 0;
+  const g = $("grid"); g.innerHTML = ""; g.classList.toggle("browse", mode === "nf");
   photos.forEach((p,i) => {
     const t = document.createElement("div"); t.className = "tile"; t.dataset.path = p.path;
     t.innerHTML = `<img loading="lazy" alt="" src="${url(p)}"><span class="ck">✓</span><button class="zoom" aria-label="크게 보기">+</button>`;
@@ -596,7 +613,8 @@ function render(){
     g.appendChild(t);
   });
   updateSel(); preload();
-  if (has) showToast();
+  if (has && mode !== "nf") showToast();
+  if (has && mode === "nf") $("resS").textContent = "내가 나온 사진을 눌러서 고른 뒤 저장하세요.";
 }
 let toastT;
 function showToast(){
@@ -604,8 +622,8 @@ function showToast(){
   setTimeout(() => t.classList.add("show"), 350);          // 결과 화면이 뜬 뒤 살짝
   toastT = setTimeout(() => t.classList.remove("show"), 4200);   // 약 4초 보여주고 흐릿하게 사라짐
 }
-function toggle(path){ sel.has(path) ? sel.delete(path) : sel.add(path); batchStart = 0; oneIdx = 0; updateSel(); }
-$("selAll").onclick = () => { sel = new Set(photos.map(p=>p.path)); batchStart = 0; updateSel(); };
+function toggle(path){ sel.has(path) ? sel.delete(path) : sel.add(path); batchStart = 0; oneIdx = 0; updateSel(); preload(); }
+$("selAll").onclick = () => { sel = new Set(photos.map(p=>p.path)); batchStart = 0; updateSel(); preload(); };
 $("selNone").onclick = () => { sel.clear(); batchStart = 0; updateSel(); };
 function updateSel(){
   for (const t of $("grid").children) t.classList.toggle("off", !sel.has(t.dataset.path));
@@ -627,15 +645,17 @@ function updateSel(){
     else { b.textContent = `선택한 ${n}장 한 번에 받기 (ZIP)`; $("prog").innerHTML = "받은 뒤 <b>내 파일 → 다운로드</b>에서 ZIP을 누르고 <b>압축 풀기</b>하면 갤러리에 보여요."; }
   } else { b.textContent = `선택한 ${n}장 저장하기`; $("prog").textContent = ""; }
 }
-async function preload(){
-  const queue = photos.slice(); let active = 0;
+const loading = new Set();
+async function preload(){   // 선택된 사진만 미리 받음(얼굴이 안 잡힌 사진은 고를 때마다 받음)
+  const queue = photos.filter(p => sel.has(p.path) && !blobs.has(p.path) && !loading.has(p.path)); let active = 0;
+  queue.forEach(p => loading.add(p.path));
   await new Promise(done => {
     const next = () => {
       if (!queue.length && !active) return done();
       while (active < 4 && queue.length) {
         const p = queue.shift(); active++;
         fetch(url(p)).then(r => r.blob()).then(b => blobs.set(p.path, new File([b], p.orig_name || "pafgym.jpg", {type:"image/jpeg"})))
-          .catch(() => {}).finally(() => { active--; updateSel(); next(); });
+          .catch(() => {}).finally(() => { loading.delete(p.path); active--; updateSel(); next(); });
       }
     };
     next();
